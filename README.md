@@ -55,3 +55,24 @@ This project is **Core PHP**, not Laravel. It does not use a live Google Search/
 
 For an existing database, import `database/upgrade_whatsapp.sql` once in phpMyAdmin. New installs should import the updated `database/schema.sql` instead. Do not run the upgrade file if the `whatsapp_opt_in` column already exists.
 The Excel download is SpreadsheetML `.xls`, which opens in Microsoft Excel and other compatible spreadsheet applications. It is not CSV.
+
+## Team accounts and floating WhatsApp composer
+- There is no application-level cap on team accounts. Each account needs a unique email; practical capacity depends on MySQL/server resources. The unsigned auto-increment user ID has a theoretical ceiling of 4,294,967,295.
+- The sign-in screen has a refreshed responsive welcome layout.
+- Signed-in pages include a floating AI-styled WhatsApp message composer. It can send a typed free-form text message to a selected opted-in lead using the configured Meta WhatsApp Cloud API.
+- The composer is a message-sending interface, not a connected generative AI model. Free-form WhatsApp messages are normally allowed only inside Meta's 24-hour customer-service window; outside it, use an approved template from `whatsapp.php`.
+
+
+## Public self-registration
+- Visitors can open `register.php`, create an account with a unique email and a password of at least 10 characters, and are signed in after successful registration.
+- Public registration always creates an active `member` account; visitors cannot select or create an administrator account.
+- There is no application-level registration count limit. Practical capacity depends on database/server resources.
+- The first administrator must still be created once through `setup_admin.php`.
+- Note: this starter project currently stores leads and other workspace records in shared tables, not separate per-user workspaces. Self-registration creates an independent login identity, but does not isolate each user's lead data.
+
+
+## Company name on registration
+- New self-registrations must provide a company name. It is saved on the user account and shown as that account's workspace name in the sidebar.
+- For an existing installation, import `database/upgrade_company_name.sql` once in phpMyAdmin before using the updated registration page.
+- Existing accounts with no company name continue to work and show the legacy `Nova Agency` workspace label until their company name is populated.
+- Company branding is per login account; this update does not create separate data isolation between users.
