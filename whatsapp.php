@@ -17,11 +17,16 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         redirect('whatsapp.php#drafts');
     }
     if ($action==='send_campaign') {
-        $template=post_string('template_name',190);
+        $templateNoWebsite=post_string('template_no_website',190);
+        $templateHasWebsite=post_string('template_has_website',190);
         $language=post_string('language',20) ?: 'en_US';
         $ids=array_values(array_unique(array_filter(array_map('intval',$_POST['business_ids']??[]))));
-        if (!$template || !$ids) {
-            flash('Enter an approved template name and select at least one opted-in business.','error');
+        if (!$templateNoWebsite || !$templateHasWebsite || !$ids) {
+            flash('Enter both approved template names and select at least one opted-in business.','error');
+            redirect('whatsapp.php#campaign');
+        }
+        if (strcasecmp($templateNoWebsite,$templateHasWebsite)===0) {
+            flash('Use different approved templates for businesses with and without a website.','error');
             redirect('whatsapp.php#campaign');
         }
         if (!defined('WHATSAPP_ACCESS_TOKEN') || !WHATSAPP_ACCESS_TOKEN || !WHATSAPP_PHONE_NUMBER_ID) {
@@ -33,26 +38,21 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             redirect('whatsapp.php#campaign');
         }
         $marks=implode(',',array_fill(0,count($ids),'?'));
-        $st=db()->prepare("SELECT id,name,phone FROM businesses WHERE whatsapp_opt_in=1 AND phone IS NOT NULL AND phone<>'' AND id IN ($marks)");
+        $st=db()->prepare("SELECT id,name,phone,website FROM businesses WHERE whatsapp_opt_in=1 AND phone IS NOT NULL AND phone<>'' AND id IN ($marks)");
         $st->execute($ids);
         $targets=$st->fetchAll();
         $sentCount=0; $failedCount=0;
         foreach ($targets as $target) {
             $to=preg_replace('/\D+/', '', (string)$target['phone']);
+            $hasWebsite=trim((string)($target['website']??''))!=='';
+            $template=$hasWebsite?$templateHasWebsite:$templateNoWebsite;
             $payload=[
                 'messaging_product'=>'whatsapp',
                 'to'=>$to,
                 'type'=>'template',
                 'template'=>[
                     'name'=>$template,
-                    'language'=>['code'=>$language],
-                    'components'=>[[
-                        'type'=>'body',
-                        'parameters'=>[[
-                            'type'=>'text',
-                            'text'=>(string)$target['name']
-                        ]]
-                    ]]
+                    'language'=>['code'=>$language]
                 ]
             ];
             $url='https://graph.facebook.com/'.WHATSAPP_API_VERSION.'/'.WHATSAPP_PHONE_NUMBER_ID.'/messages';
@@ -80,13 +80,13 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             if ($ok) $sentCount++; else $failedCount++;
             usleep(250000);
         }
-        log_activity('whatsapp_campaign', "Template {$template}: {$sentCount} sent, {$failedCount} failed");
+        log_activity('whatsapp_campaign', "Website-based templates: {$sentCount} sent, {$failedCount} failed");
         flash("Campaign finished: {$sentCount} sent, {$failedCount} failed. Check send history for details.",$failedCount?'error':'success');
         redirect('whatsapp.php#history');
     }
 }
 
-$leads=db()->query("SELECT id,name,phone,location FROM businesses WHERE whatsapp_opt_in=1 AND phone IS NOT NULL AND phone<>'' ORDER BY name")->fetchAll();
+$leads=db()->query("SELECT id,name,phone,location,website FROM businesses WHERE whatsapp_opt_in=1 AND phone IS NOT NULL AND phone<>'' ORDER BY name")->fetchAll();
 $drafts=db()->prepare('SELECT * FROM whatsapp_drafts WHERE created_by=? ORDER BY id DESC');
 $drafts->execute([$u['id']]); $draftRows=$drafts->fetchAll();
 $logs=db()->prepare('SELECT l.*,b.name AS business_name FROM whatsapp_message_logs l LEFT JOIN businesses b ON b.id=l.business_id WHERE l.user_id=? ORDER BY l.id DESC LIMIT 50');
@@ -99,15 +99,16 @@ page_header('WhatsApp campaigns','whatsapp');
 <section class="panel" id="campaign">
   <div class="panel-head"><div><h2>Automatic message campaign</h2><p>Choose opted-in businesses and send an approved template.</p></div><span class="status"><?=count($leads)?> opted-in contacts</span></div>
   <?php if(!$apiReady):?><div class="alert error">API not connected. Add WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID in config/config.php to enable sending.</div><?php else:?><div class="alert">WhatsApp Cloud API credentials are present. Test with a small opted-in group first.</div><?php endif;?>
-  <form method="post" class="stack-form" onsubmit="return confirm('Send this approved WhatsApp template to the selected opted-in contacts?')">
+  <form method="post" class="stack-form" onsubmit="return confirm('Send the appropriate approved WhatsApp template to the selected opted-in contacts?')">
     <input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="send_campaign">
-    <label>Approved WhatsApp template name<input name="template_name" required placeholder="e.g. business_intro"></label>
+    <label>Approved template for businesses without a website<input name="template_no_website" required placeholder="e.g. website_creation_offer"></label>
+    <label>Approved template for businesses with a website<input name="template_has_website" required placeholder="e.g. website_promotion"></label>
     <label>Template language code<input name="language" value="en_US" required placeholder="en_US"></label>
-    <p class="muted small-text">Save phone numbers in international format including country code (for India, for example 919876543210). The integration sends one body parameter containing the business name. Your approved Meta template must contain exactly one body placeholder, such as {{1}}.</p>
+    <p class="muted small-text">The sender chooses a template based on whether the lead's Website field is blank. Enter the exact names of two approved templates with no placeholders; their approved text is managed in Meta. The API request sends no parameters.</p>
     <div class="panel-head"><h2>Select recipients</h2><button type="button" class="btn small" onclick="document.querySelectorAll('.wa-recipient').forEach(x=>x.checked=true)">Select all</button></div>
     <?php if(!$leads):?><div class="empty">No contacts are marked as opted in. Edit a lead and tick the WhatsApp consent checkbox first.</div><?php else:?>
       <div class="recipient-list">
-      <?php foreach($leads as $lead):?><label class="recipient"><input class="wa-recipient" type="checkbox" name="business_ids[]" value="<?=$lead['id']?>"><span><b><?=e($lead['name'])?></b><small><?=e($lead['phone'])?> · <?=e($lead['location'])?></small></span></label><?php endforeach;?>
+      <?php foreach($leads as $lead):?><label class="recipient"><input class="wa-recipient" type="checkbox" name="business_ids[]" value="<?=$lead['id']?>"><span><b><?=e($lead['name'])?></b><small><?=e($lead['phone'])?> · <?=e($lead['location'])?> · <?=!empty($lead['website'])?'Has website':'No website'?></small></span></label><?php endforeach;?>
       </div>
     <?php endif;?>
     <button class="btn primary" type="submit" <?=(!$apiReady||!$leads)?'disabled':''?>>Send WhatsApp campaign</button>
