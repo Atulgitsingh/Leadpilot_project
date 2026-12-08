@@ -4,7 +4,6 @@ USE leadpilot;
 CREATE TABLE IF NOT EXISTS users (
  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
  name VARCHAR(120) NOT NULL,
- company_name VARCHAR(190) NULL,
  email VARCHAR(190) NOT NULL UNIQUE,
  password_hash VARCHAR(255) NOT NULL,
  role ENUM('admin','member') NOT NULL DEFAULT 'member',
@@ -65,4 +64,24 @@ CREATE TABLE IF NOT EXISTS whatsapp_message_logs (
  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
  CONSTRAINT fk_wa_log_business FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE SET NULL,
  CONSTRAINT fk_wa_log_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+
+CREATE TABLE IF NOT EXISTS whatsapp_inbound_messages (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ provider_message_id VARCHAR(190) NOT NULL UNIQUE,
+ sender_phone VARCHAR(40) NOT NULL,
+ message_text TEXT NOT NULL,
+ status ENUM('received','replied','failed','unmatched','opted_out') NOT NULL DEFAULT 'received',
+ reply_text TEXT NULL,
+ reply_message_id VARCHAR(190) NULL,
+ error_text TEXT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ INDEX idx_inbound_sender (sender_phone),
+ INDEX idx_inbound_created (created_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS whatsapp_autoreply_optouts (
+ phone VARCHAR(40) NOT NULL PRIMARY KEY,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;

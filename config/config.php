@@ -17,3 +17,12 @@ date_default_timezone_set('Asia/Kolkata');
 define('WHATSAPP_ACCESS_TOKEN', '');
 define('WHATSAPP_PHONE_NUMBER_ID', '');
 define('WHATSAPP_API_VERSION', 'v22.0');
+
+/* AI message generation. Keep the API key private and server-side. */
+define('OPENAI_API_KEY', '');
+define('OPENAI_MODEL', 'gpt-4o-mini');
+
+/* Incoming WhatsApp AI auto-reply webhook. Change both secrets before production. */
+define('WHATSAPP_WEBHOOK_VERIFY_TOKEN', 'change-this-to-a-long-random-verify-token');
+define('WHATSAPP_APP_SECRET', ''); // Meta App Secret; required to verify webhook signatures.
+define('WHATSAPP_AI_AUTOREPLY_ENABLED', true);

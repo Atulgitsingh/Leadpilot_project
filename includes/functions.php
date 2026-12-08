@@ -21,7 +21,7 @@ function flash(string $message, string $type='success'): void { $_SESSION['flash
 function get_flash(): ?array { $f=$_SESSION['flash'] ?? null; unset($_SESSION['flash']); return $f; }
 function current_user(): ?array {
     if (empty($_SESSION['user_id'])) return null;
-    $stmt=db()->prepare('SELECT id,name,company_name,email,role,valid_until FROM users WHERE id=? AND is_active=1 LIMIT 1');
+    $stmt=db()->prepare('SELECT id,name,email,role,valid_until FROM users WHERE id=? AND is_active=1 LIMIT 1');
     $stmt->execute([$_SESSION['user_id']]); $u=$stmt->fetch();
     if (!$u) { unset($_SESSION['user_id']); return null; }
     if ($u['valid_until'] && strtotime($u['valid_until'].' 23:59:59') < time()) return null;
@@ -45,7 +45,7 @@ function page_header(string $title, string $active=''): void {
     $u=require_login(); $flash=get_flash();
     ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title><?=e($title)?> · LeadPilot</title><link rel="stylesheet" href="assets/style.css"></head><body>
     <div class="layout"><aside class="sidebar"><a class="brand" href="index.php"><span class="brand-mark">L</span><span><b>LeadPilot</b><small>BUSINESS GROWTH SUITE</small></span></a>
-    <div class="workspace"><span class="workspace-icon"><?=e(strtoupper(substr((string)($u['company_name'] ?: 'W'),0,1)))?></span><span><b><?=e($u['company_name'] ?: 'Nova Agency')?></b><small>Workspace</small></span></div>
+    <div class="workspace"><span class="workspace-icon">N</span><span><b>Nova Agency</b><small>Workspace</small></span></div>
     <nav><small class="nav-label">WORKSPACE</small>
     <a class="<?= $active==='dashboard'?'active':''?>" href="index.php">▦ &nbsp; Overview</a>
     <a class="<?= $active==='leads'?'active':''?>" href="leads.php">◎ &nbsp; All leads</a>
@@ -54,8 +54,9 @@ function page_header(string $title, string $active=''): void {
     <small class="nav-label">OUTREACH</small>
     <details class="nav-group" <?= $active==='whatsapp' ? 'open' : '' ?>>
       <summary class="<?= $active==='whatsapp'?'active':''?>">◉ &nbsp; WhatsApp <span class="nav-chevron">⌄</span></summary>
+      <a href="whatsapp.php#auto-reply">AI auto-reply</a>
+      <a href="whatsapp.php#auto-reply-history">Auto-reply activity</a>
       <a href="whatsapp.php#campaign">Automatic campaigns</a>
-      <a href="whatsapp.php#drafts">Saved drafts</a>
       <a href="whatsapp.php#history">Send history</a>
     </details>
     <small class="nav-label">MANAGEMENT</small>
@@ -68,19 +69,8 @@ function page_header(string $title, string $active=''): void {
     <?php
 }
 function page_footer(): void {
-    $u=current_user();
-    $chatLeads=[];
-    try { $chatLeads=db()->query("SELECT id,name,phone FROM businesses WHERE whatsapp_opt_in=1 AND phone IS NOT NULL AND phone<>'' ORDER BY name LIMIT 1000")->fetchAll(); } catch(Throwable $e) {}
     ?>
     </div><footer>© <?=date('Y')?> LeadPilot <span>Core PHP + MySQL</span></footer></main></div>
-    <div class="ai-chat-widget" id="aiChatWidget">
-      <button class="ai-chat-launcher" id="aiChatLauncher" type="button" aria-label="Open AI message assistant"><span>🤖</span><i></i></button>
-      <section class="ai-chat-panel" id="aiChatPanel" aria-label="AI message assistant" hidden>
-        <header class="ai-chat-head"><span class="ai-chat-avatar">🤖</span><div><b>AI Message Assistant</b><small><i></i> WhatsApp quick sender</small></div><button type="button" id="aiChatClose" aria-label="Close assistant">×</button></header>
-        <div class="ai-chat-messages" id="aiChatMessages"><div class="ai-bubble bot">Hi <?=e(explode(' ', $u['name'])[0])?>! 👋 Select an opted-in contact, type your message and send it through WhatsApp.</div></div>
-        <div class="ai-chat-compose"><label for="aiChatRecipient">Send to</label><select id="aiChatRecipient"><option value="">Choose opted-in contact</option><?php foreach($chatLeads as $lead):?><option value="<?=$lead['id']?>"><?=e($lead['name'])?> · <?=e($lead['phone'])?></option><?php endforeach;?></select><label for="aiChatText">Your message</label><textarea id="aiChatText" rows="3" maxlength="4096" placeholder="Type your WhatsApp message..."></textarea><div class="ai-chat-actions"><small>Max 4,096 characters</small><button type="button" id="aiChatSend">Send ↗</button></div><p class="ai-chat-note">Only opted-in contacts are listed. Free-form messages are subject to Meta's 24-hour customer-service window.</p></div>
-      </section>
-    </div>
     <script src="assets/app.js"></script></body></html><?php
 }
 function post_string(string $key, int $max=255): string {

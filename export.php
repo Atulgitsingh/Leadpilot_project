@@ -3,8 +3,8 @@ require_once __DIR__.'/includes/functions.php';
 require_login();
 
 if (($_GET['download']??'')==='excel') {
-    $rows=db()->query('SELECT name,category,location,address,phone,website,status,created_at FROM businesses ORDER BY id DESC')->fetchAll();
-    $columns=['Business','Category','Location','Address','Phone','Website','Status','Created'];
+    $rows=db()->query('SELECT name,category,location,phone,website,status,created_at FROM businesses ORDER BY id DESC')->fetchAll();
+    $columns=['Business','Category','Location','Phone','Website','Status','Created'];
     $xmlEscape=static fn($v)=>htmlspecialchars((string)($v??''),ENT_XML1|ENT_COMPAT,'UTF-8');
     header('Content-Type: application/vnd.ms-excel; charset=utf-8');
     header('Content-Disposition: attachment; filename="leadpilot-leads.xls"');
@@ -26,5 +26,5 @@ if (($_GET['download']??'')==='excel') {
 page_header('Export leads','exports');
 ?>
 <div class="page-heading"><div><div class="eyebrow">YOUR DATA</div><h1>Export leads</h1><p>Download your saved business records as an Excel workbook.</p></div></div>
-<div class="panel export-box"><div class="export-icon">⇩</div><h2>Business leads Excel file</h2><p>Includes business name, category, location, address, phone, website, status and created date. Opens in Microsoft Excel and compatible spreadsheet apps.</p><a class="btn primary" href="export.php?download=excel">⇩ Download Excel (.xls)</a></div>
+<div class="panel export-box"><div class="export-icon">⇩</div><h2>Business leads Excel file</h2><p>Includes business name, category, location, phone, website, status and created date. Opens in Microsoft Excel and compatible spreadsheet apps.</p><a class="btn primary" href="export.php?download=excel">⇩ Download Excel (.xls)</a></div>
 <?php page_footer();?>
